@@ -2,6 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { runInNewContext } from "node:vm";
 
 // Test transformer
 import { renderTile, renderSlide, renderDeck } from "../dist/transformer.js";
@@ -9,6 +10,73 @@ import { renderTile, renderSlide, renderDeck } from "../dist/transformer.js";
 const EXAMPLE_DECK = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../examples/hello-world.deck.json"), "utf-8")
 );
+
+const viewer = readFileSync(
+  resolve(import.meta.dirname, "../src/plugins/mcp-app/viewer.html"), "utf-8"
+);
+const viewerTransformer = runInNewContext(
+  viewer.slice(viewer.indexOf("const TRANSFORMER ="), viewer.indexOf("// ── MCP APP PROTOCOL")) +
+    "\nTRANSFORMER;",
+  { URL }
+);
+
+for (const [name, renderer] of Object.entries({
+  library: { renderTile, renderSlide },
+  viewer: viewerTransformer,
+})) {
+  describe(`${name} renderer security`, () => {
+    const payload = '"><img src=x onerror="alert(1)">';
+
+    it("escapes background and layout attributes", () => {
+      for (const background of [
+        { color: payload },
+        { gradient: { type: "linear", colors: [payload, "#fff"] } },
+        { image: { url: `https://example.com/${payload}`, fillMode: payload } },
+      ]) {
+        const html = renderer.renderSlide({
+          type: "AdaptiveSlide", background, body: [],
+          layout: { mode: "grid", columns: payload },
+        });
+        assert.ok(!html.includes("<img"), html);
+        assert.ok(html.includes("&quot;"), html);
+      }
+    });
+
+    it("escapes tile styles, chart colors and unvalidated numeric fields", () => {
+      const tiles = [
+        { type: "Tile.Text", text: "Text", horizontalAlignment: payload, color: "accent" },
+        { type: "Tile.Image", url: "https://example.com/image.png", height: payload, borderRadius: payload },
+        { type: "Tile.Code", code: "code", maxHeight: payload, startLineNumber: payload },
+        { type: "Tile.Container", items: [], minHeight: payload, style: "accent" },
+        { type: "Tile.Media", sources: [{ url: "https://example.com/video.mp4" }], aspectRatio: payload },
+        { type: "Tile.Text", text: "Position", freeformPosition: { x: payload, y: 0, width: 10, height: 10 } },
+        ...["bar", "horizontalBar", "line", "area", "scatter", "pie", "donut"].map((chartType) => ({
+          type: "Tile.Chart", chartType, colors: [payload], aspectRatio: payload,
+          data: { labels: ["A"], datasets: [{ values: [payload], color: payload }] },
+        })),
+      ];
+      for (const tile of tiles) {
+        const html = renderer.renderTile(tile, { accentColor: payload });
+        assert.ok(!html.includes("<img src=x"), `${tile.type}: ${html}`);
+        assert.ok(!html.includes('onerror="'), `${tile.type}: ${html}`);
+      }
+    });
+
+    it("rejects executable Markdown URLs while retaining safe links and formatting", () => {
+      for (const url of ["javascript:alert", "JaVaScRiPt:alert", "java\tscript:alert", "data:text/html,test", "vbscript:alert"]) {
+        const html = renderer.renderTile({ type: "Tile.Text", text: `[unsafe](${url})` });
+        assert.ok(!html.includes("<a "), html);
+        assert.ok(html.includes("unsafe"));
+      }
+      const html = renderer.renderTile({
+        type: "Tile.Text", text: "**Safe** [link](https://example.com/?a=1&b=2)",
+      });
+      assert.ok(html.includes("<strong>Safe</strong>"));
+      assert.ok(html.includes('href="https://example.com/?a=1&amp;b=2"'));
+      assert.ok(html.includes('rel="noreferrer"'));
+    });
+  });
+}
 
 describe("Transformer", () => {
   it("renders a full deck to HTML", () => {

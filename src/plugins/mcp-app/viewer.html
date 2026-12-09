@@ -179,7 +179,7 @@ const TRANSFORMER = (() => {
       .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
       .replace(/\*(.+?)\*/g,"<em>$1</em>")
       .replace(/`(.+?)`/g,"<code>$1</code>")
-      .replace(/\[(.+?)\]\((.+?)\)/g,'<a href="$2" target="_blank">$1</a>')
+      .replace(/\[(.+?)\]\((.+?)\)/g,(_match,label,url)=>isSafeActionUrl(url)?`<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`:label)
       .replace(/\n- /g,"\n• ")
       .replace(/\n/g,"<br>");
   }
@@ -205,7 +205,7 @@ const TRANSFORMER = (() => {
     const fn = t.fontType==="monospace"?"monospace":"inherit";
     const ml = t.maxLines?`overflow:hidden;display:-webkit-box;-webkit-line-clamp:${t.maxLines};-webkit-box-orient:vertical;`:"";
     const qs = t.style==="quote"?"border-left:4px solid rgba(128,128,128,0.4);padding-left:12px;font-style:italic;":"";
-    return `<div class="tile tile-text" style="font-size:${fs};font-weight:${fw};color:${c};text-align:${al};font-family:${fn};${ml}${qs}">${md(t.text)}</div>`;
+    return `<div class="tile tile-text" style="${esc(`font-size:${fs};font-weight:${fw};color:${c};text-align:${al};font-family:${fn};${ml}${qs}`)}">${md(t.text)}</div>`;
   }
 
   function renderImage(t) {
@@ -219,24 +219,24 @@ const TRANSFORMER = (() => {
     const aspect = t.aspectRatio?`aspect-ratio:${t.aspectRatio.replace(":","/")};`:"";
     const h = t.height?`height:${t.height};`:"";
     const frame = Boolean(aspect||h||t.captionPosition==="overlay");
-    const img = `<img src="${esc(t.url)}" alt="${esc(t.altText||"")}" style="${frame?"width:100%;height:100%;":`${ss};height:auto;`}object-fit:${fit};border-radius:${radius};display:block;" />`;
+    const img = `<img src="${esc(t.url)}" alt="${esc(t.altText||"")}" style="${esc(`${frame?"width:100%;height:100%;":`${ss};height:auto;`}object-fit:${fit};border-radius:${radius};display:block;`)}" />`;
     const over = t.caption&&t.captionPosition==="overlay"?`<figcaption style="position:absolute;left:0;right:0;bottom:0;padding:8px 10px;color:white;background:linear-gradient(transparent, rgba(0,0,0,0.72));font-size:0.85rem;text-align:left;">${esc(t.caption)}</figcaption>`:"";
     const cap = t.caption&&t.captionPosition!=="overlay"?`<figcaption style="text-align:center;font-size:0.85rem;color:#666;margin-top:4px;">${esc(t.caption)}</figcaption>`:"";
-    const body = frame?`<div style="${ss};${aspect}${h}overflow:hidden;position:relative;border-radius:${radius};">${img}${over}</div>`:img;
-    return `<figure class="tile tile-image" style="text-align:${al};margin:0;${bg}">${body}${cap}</figure>`;
+    const body = frame?`<div style="${esc(`${ss};${aspect}${h}overflow:hidden;position:relative;border-radius:${radius};`)}">${img}${over}</div>`:img;
+    return `<figure class="tile tile-image" style="${esc(`text-align:${al};margin:0;${bg}`)}">${body}${cap}</figure>`;
   }
 
   function renderCode(t, th) {
     const dk = t.theme==="dark"||(t.theme!=="light"&&th?.darkMode);
     const bg = dk?"#1e1e1e":"#f5f5f5", fg = dk?"#d4d4d4":"#333";
     const hdr = t.title?`<div style="padding:6px 12px;background:${dk?"#2d2d2d":"#e8e8e8"};font-size:0.8rem;color:${dk?"#aaa":"#666"};border-radius:6px 6px 0 0;">${esc(t.title)}${t.language?` <span style="opacity:0.6">· ${esc(t.language)}</span>`:""}</div>`:"";
-    const lines = t.code.split("\n"), start = t.startLineNumber||1, hl = new Set(t.highlightLines||[]);
+    const lines = t.code.split("\n"), start = typeof t.startLineNumber==="number"?t.startLineNumber:1, hl = new Set(t.highlightLines||[]);
     const cl = lines.map((l,i) => {
       const n = start+i, h = hl.has(n)?`background:${dk?"rgba(255,255,0,0.1)":"rgba(255,255,0,0.2)"};`:"";
       const nm = t.showLineNumbers!==false?`<span style="color:${dk?"#666":"#999"};user-select:none;width:3em;display:inline-block;text-align:right;margin-right:12px;">${n}</span>`:"";
       return `<div style="${h}padding:0 12px;">${nm}${esc(l)||" "}</div>`;
     }).join("");
-    const mh = t.maxHeight?`max-height:${t.maxHeight};overflow:auto;`:"";
+    const mh = t.maxHeight?`max-height:${esc(t.maxHeight)};overflow:auto;`:"";
     return `<div class="tile tile-code">${hdr}<pre style="margin:0;padding:8px 0;background:${bg};color:${fg};font-family:'Fira Code',Consolas,monospace;font-size:0.85rem;border-radius:${t.title?"0 0 6px 6px":"6px"};overflow-x:auto;${mh}">${cl}</pre></div>`;
   }
 
@@ -247,12 +247,12 @@ const TRANSFORMER = (() => {
     if (ct==="bar") {
       const max = Math.max(...t.data.datasets.flatMap(d=>d.values.map(v=>Math.max(v,0))),1);
       if (t.orientation==="horizontal"||t.chartType==="horizontalBar") {
-        const rows = t.data.labels.map((lb,i)=>`<div style="display:grid;gap:4px;">${t.data.datasets.map((ds,di)=>{const v=ds.values[i]||0;const p=Math.max((v/max)*100,0);const c=ds.color||colors[di%colors.length];const s=t.data.datasets.length>1&&ds.label?` ${esc(ds.label)}`:"";return `<div style="display:grid;grid-template-columns:minmax(72px,auto) 1fr minmax(36px,auto);gap:8px;align-items:center;"><span style="font-size:0.75rem;color:#666;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(lb)}${s}</span><span style="height:10px;background:rgba(128,128,128,0.18);border-radius:999px;overflow:hidden;"><span style="display:block;width:${p}%;height:100%;background:${c};border-radius:999px;"></span></span><span style="font-size:0.75rem;color:#666;text-align:right;">${v}</span></div>`;}).join("")}</div>`).join("");
+        const rows = t.data.labels.map((lb,i)=>`<div style="display:grid;gap:4px;">${t.data.datasets.map((ds,di)=>{const v=ds.values[i]||0;const p=Math.max((v/max)*100,0);const c=esc(ds.color||colors[di%colors.length]);const s=t.data.datasets.length>1&&ds.label?` ${esc(ds.label)}`:"";return `<div style="display:grid;grid-template-columns:minmax(72px,auto) 1fr minmax(36px,auto);gap:8px;align-items:center;"><span style="font-size:0.75rem;color:#666;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(lb)}${s}</span><span style="height:10px;background:rgba(128,128,128,0.18);border-radius:999px;overflow:hidden;"><span style="display:block;width:${p}%;height:100%;background:${c};border-radius:999px;"></span></span><span style="font-size:0.75rem;color:#666;text-align:right;">${esc(String(v))}</span></div>`;}).join("")}</div>`).join("");
         const leg = t.showLegend!==false?renderLeg(t.data.datasets,colors):"";
         return `<div class="tile tile-chart">${title}<div style="display:grid;gap:8px;">${rows}</div>${leg}</div>`;
       }
       const bg = t.data.labels.map((lb,i)=>{
-        const bars = t.data.datasets.map((ds,di)=>{const v=ds.values[i]||0;const p=Math.max((v/max)*100,0);const c=ds.color||colors[di%colors.length];return `<div style="height:${p}%;background:${c};flex:1;border-radius:3px 3px 0 0;min-width:16px;" title="${esc(ds.label||"")}: ${v}"></div>`;}).join("");
+        const bars = t.data.datasets.map((ds,di)=>{const v=ds.values[i]||0;const p=Math.max((v/max)*100,0);const c=esc(ds.color||colors[di%colors.length]);return `<div style="height:${p}%;background:${c};flex:1;border-radius:3px 3px 0 0;min-width:16px;" title="${esc(ds.label||"")}: ${esc(String(v))}"></div>`;}).join("");
         return `<div style="display:flex;flex-direction:column;align-items:stretch;gap:2px;flex:1;"><div style="display:flex;gap:2px;align-items:flex-end;height:120px;">${bars}</div><div style="text-align:center;font-size:0.75rem;color:#888;margin-top:4px;">${esc(lb)}</div></div>`;
       }).join("");
       const leg = t.showLegend!==false?renderLeg(t.data.datasets,colors):"";
@@ -265,15 +265,15 @@ const TRANSFORMER = (() => {
       const hs = Math.max(0,Math.min(t.holeSize||45,80));
       const bg = ct==="donut"?`radial-gradient(circle, var(--bg) 0 ${hs}%, transparent ${hs+1}%), conic-gradient(${sl.join(", ")})`:`conic-gradient(${sl.join(", ")})`;
       const leg = t.showLegend!==false?renderPieLeg(t.data.labels,colors):"";
-      return `<div class="tile tile-chart">${title}<div style="width:150px;height:150px;border-radius:50%;background:${bg};margin:0 auto;"></div>${leg}</div>`;
+      return `<div class="tile tile-chart">${title}<div style="width:150px;height:150px;border-radius:50%;background:${esc(bg)};margin:0 auto;"></div>${leg}</div>`;
     }
     const w=360,h=180,pad=24,vals=t.data.datasets.flatMap(d=>d.values),min=Math.min(0,...vals),max=Math.max(1,...vals),range=max-min||1,labels=t.data.labels;
     const x=i=>labels.length<=1?w/2:pad+(i/(labels.length-1))*(w-pad*2), y=v=>h-pad-((v-min)/range)*(h-pad*2), base=y(0);
     const grid=t.showGrid===false?"":[0,.25,.5,.75,1].map(s=>{const yy=pad+s*(h-pad*2);return `<line x1="${pad}" y1="${yy}" x2="${w-pad}" y2="${yy}" stroke="rgba(128,128,128,0.22)" stroke-width="1" />`;}).join("");
-    const series=t.data.datasets.map((ds,di)=>{const c=ds.color||colors[di%colors.length];const pts=labels.map((_,i)=>`${x(i)},${y(ds.values[i]||0)}`).join(" ");if(ct==="scatter")return labels.map((_,i)=>`<circle cx="${x(i)}" cy="${y(ds.values[i]||0)}" r="4" fill="${c}" />`).join("");const area=ct==="area"?`<polygon points="${x(0)},${base} ${pts} ${x(labels.length-1)},${base}" fill="${c}" opacity="0.22" />`:"";return `${area}<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />`;}).join("");
+    const series=t.data.datasets.map((ds,di)=>{const c=esc(ds.color||colors[di%colors.length]);const pts=labels.map((_,i)=>`${x(i)},${y(ds.values[i]||0)}`).join(" ");if(ct==="scatter")return labels.map((_,i)=>`<circle cx="${x(i)}" cy="${y(ds.values[i]||0)}" r="4" fill="${c}" />`).join("");const area=ct==="area"?`<polygon points="${x(0)},${base} ${pts} ${x(labels.length-1)},${base}" fill="${c}" opacity="0.22" />`:"";return `${area}<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />`;}).join("");
     const xls=labels.map((lb,i)=>labels.length>6&&i!==0&&i!==labels.length-1?"":`<text x="${x(i)}" y="${h-5}" text-anchor="middle" font-size="10" fill="#777">${esc(lb)}</text>`).join("");
     const leg=t.showLegend!==false?renderLeg(t.data.datasets,colors):"";
-    return `<div class="tile tile-chart">${title}<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t.title||ct+" chart")}" style="width:100%;aspect-ratio:${(t.aspectRatio||"16:9").replace(":","/")};max-height:220px;">${grid}<line x1="${pad}" y1="${base}" x2="${w-pad}" y2="${base}" stroke="rgba(128,128,128,0.35)" stroke-width="1" />${series}${xls}</svg>${leg}</div>`;
+    return `<div class="tile tile-chart">${title}<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t.title||ct+" chart")}" style="width:100%;aspect-ratio:${esc((t.aspectRatio||"16:9").replace(":","/"))};max-height:220px;">${grid}<line x1="${pad}" y1="${base}" x2="${w-pad}" y2="${base}" stroke="rgba(128,128,128,0.35)" stroke-width="1" />${series}${xls}</svg>${leg}</div>`;
   }
 
   function normChart(t) {
@@ -286,8 +286,8 @@ const TRANSFORMER = (() => {
     return {bar:"bar",bargraph:"bar",horizontalBar:"bar",line:"line",linegraph:"line",pie:"pie",piechart:"pie",donut:"donut",donutchart:"donut",area:"area",areachart:"area",scatter:"scatter",scatterplot:"scatter"}[t.chartType]||"bar";
   }
 
-  function renderLeg(ds,c){return `<div style="margin-top:8px;">${ds.map((d,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;"><span style="width:10px;height:10px;background:${d.color||c[i%c.length]};border-radius:2px;"></span><span style="font-size:0.75rem;">${esc(d.label||"")}</span></span>`).join("")}</div>`;}
-  function renderPieLeg(ls,c){return `<div style="margin-top:8px;text-align:center;">${ls.map((l,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;"><span style="width:10px;height:10px;background:${c[i%c.length]};border-radius:2px;"></span><span style="font-size:0.75rem;">${esc(l)}</span></span>`).join("")}</div>`;}
+  function renderLeg(ds,c){return `<div style="margin-top:8px;">${ds.map((d,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;"><span style="width:10px;height:10px;background:${esc(d.color||c[i%c.length])};border-radius:2px;"></span><span style="font-size:0.75rem;">${esc(d.label||"")}</span></span>`).join("")}</div>`;}
+  function renderPieLeg(ls,c){return `<div style="margin-top:8px;text-align:center;">${ls.map((l,i)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;"><span style="width:10px;height:10px;background:${esc(c[i%c.length])};border-radius:2px;"></span><span style="font-size:0.75rem;">${esc(l)}</span></span>`).join("")}</div>`;}
 
   function renderMedia(t) {
     const src = t.sources[0]; if(!src) return `<div class="tile tile-media" style="color:#999;">No media</div>`;
@@ -296,7 +296,7 @@ const TRANSFORMER = (() => {
     const srcs = t.sources.map(s=>`<source src="${esc(s.url)}"${s.mimeType?` type="${esc(s.mimeType)}"`:""}>`).join("");
     if(isA) return `<div class="tile tile-media"><audio ${at}>${srcs}</audio></div>`;
     const poster = t.poster?`poster="${esc(t.poster)}"`:"";
-    return `<div class="tile tile-media" style="aspect-ratio:${(t.aspectRatio||"16:9").replace(":","/")};"><video ${at} ${poster} style="width:100%;height:100%;object-fit:contain;border-radius:4px;">${srcs}</video></div>`;
+    return `<div class="tile tile-media" style="aspect-ratio:${esc((t.aspectRatio||"16:9").replace(":","/"))};"><video ${at} ${poster} style="width:100%;height:100%;object-fit:contain;border-radius:4px;">${srcs}</video></div>`;
   }
 
   function renderContainer(t, th) {
@@ -304,9 +304,9 @@ const TRANSFORMER = (() => {
     const cs = sm[t.style||"default"]||"";
     const ls = t.layout==="row"?"display:flex;gap:16px;":t.layout==="wrap"?"display:flex;flex-wrap:wrap;gap:16px;":"display:flex;flex-direction:column;gap:8px;";
     const va = {top:"flex-start",center:"center",bottom:"flex-end"};
-    const bg = t.backgroundImage?`background-image:url('${esc(t.backgroundImage.url)}');background-size:${t.backgroundImage.fillMode||"cover"};background-position:center;`:"";
+    const bg = t.backgroundImage?`background-image:url(${JSON.stringify(t.backgroundImage.url)});background-size:${t.backgroundImage.fillMode||"cover"};background-position:center;`:"";
     const mh = t.minHeight?`min-height:${t.minHeight};`:"";
-    return `<div class="tile tile-container" style="padding:12px;border-radius:6px;${cs}${ls}align-items:${va[t.verticalContentAlignment||"top"]};${bg}${mh}">${t.items.map(i=>renderTile(i,th)).join("")}</div>`;
+    return `<div class="tile tile-container" style="${esc(`padding:12px;border-radius:6px;${cs}${ls}align-items:${va[t.verticalContentAlignment||"top"]};${bg}${mh}`)}">${t.items.map(i=>renderTile(i,th)).join("")}</div>`;
   }
 
   function renderInputLabel(label, isRequired) {
@@ -559,13 +559,13 @@ const TRANSFORMER = (() => {
       case "Tile.AdaptiveCard": inner=renderAdaptiveCardTile(tile,theme);break;
       default: inner=`<div style="color:#999;">Unknown tile: ${esc(tile.type)}</div>`;
     }
-    return `${sep}<div style="${ws}">${inner}</div>`;
+    return `${sep}<div style="${esc(ws)}">${inner}</div>`;
   }
 
   function renderBg(bg) {
     if(!bg) return "";
     if(bg.gradient){const{type:t,colors:c,angle:a}=bg.gradient;return t==="radial"?`background:radial-gradient(${c.join(",")});`:`background:linear-gradient(${a||180}deg,${c.join(",")});`;}
-    if(bg.image) return `background:url('${esc(bg.image.url)}') center/${bg.image.fillMode||"cover"} no-repeat;${bg.image.opacity!=null?"opacity:"+bg.image.opacity+";":""}`;
+    if(bg.image) return `background:url(${JSON.stringify(bg.image.url)}) center/${bg.image.fillMode||"cover"} no-repeat;${bg.image.opacity!=null?"opacity:"+bg.image.opacity+";":""}`;
     if(bg.color) return `background:${bg.color};`;
     return "";
   }
@@ -583,7 +583,7 @@ const TRANSFORMER = (() => {
     const hm = {left:"flex-start",center:"center",right:"flex-end",stretch:"stretch"};
     const vm = {top:"flex-start",center:"center",bottom:"flex-end"};
     const al = layout.mode==="stack"?`align-items:${hm[layout.horizontalAlignment||"stretch"]};justify-content:${vm[layout.verticalAlignment||"top"]};`:"";
-    return `<div class="slide" style="${bg}padding:${pad};${ls}${al}min-height:100%;box-sizing:border-box;">${slide.body.map(t=>renderTile(t,theme)).join("\n")}</div>`;
+    return `<div class="slide" style="${esc(`${bg}padding:${pad};${ls}${al}min-height:100%;box-sizing:border-box;`)}">${slide.body.map(t=>renderTile(t,theme)).join("\n")}</div>`;
   }
 
   return { renderSlide, renderTile };
@@ -609,6 +609,7 @@ const MCP_APP = (() => {
   }
 
   window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
     const msg = event.data;
     if (!msg || typeof msg !== "object") return;
 
