@@ -43,6 +43,31 @@ npm run build      # compile TypeScript + bundle viewer
 npm run serve      # start MCP App server on :3001
 ```
 
+### Validation and security
+
+The `Validate` workflow runs on pull requests and pushes to `main`. To run
+the same checks locally:
+
+```bash
+npm ci
+npm run lint
+npm run build
+npm test
+npm run validate
+npm run docs:build
+npm audit
+```
+
+Keep the lockfile resolved against the public npm registry so Dependabot does
+not require credentials for environment-specific package mirrors. The npm
+overrides retain patched transitive dependencies during updates. Keep the
+patches under `patches/` aligned with those overrides; in particular,
+serve-handler needs the named `minimatch` export with minimatch 11.
+
+Decks are untrusted content: HTML renderers escape dynamic attributes and
+allow HTTP, HTTPS, mailto, and relative Markdown links. The embedded viewer accepts
+MCP messages only from its parent window.
+
 ## MCP App Plugin
 
 Adaptive Slide includes an MCP App plugin that transforms deck JSON into interactive presentations rendered inside MCP hosts (Claude Desktop, VS Code Copilot, etc.).
