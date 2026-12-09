@@ -65,7 +65,7 @@ patches under `patches/` aligned with those overrides; in particular,
 serve-handler needs the named `minimatch` export with minimatch 11.
 
 Decks are untrusted content: HTML renderers escape dynamic attributes and
-allow only HTTP, HTTPS, and mailto Markdown links. The embedded viewer accepts
+allow HTTP, HTTPS, mailto, and relative Markdown links. The embedded viewer accepts
 MCP messages only from its parent window.
 
 ## MCP App Plugin

@@ -74,6 +74,10 @@ for (const [name, renderer] of Object.entries({
       assert.ok(html.includes("<strong>Safe</strong>"));
       assert.ok(html.includes('href="https://example.com/?a=1&amp;b=2"'));
       assert.ok(html.includes('rel="noreferrer"'));
+      for (const url of ["../guide", "/docs/intro", "#slide-2", "mailto:slides@example.com"]) {
+        const link = renderer.renderTile({ type: "Tile.Text", text: `[safe](${url})` });
+        assert.ok(link.includes(`href="${url}"`), link);
+      }
     });
   });
 }

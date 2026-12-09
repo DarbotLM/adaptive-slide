@@ -21,7 +21,7 @@ function md(text: string): string {
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/`(.+?)`/g, "<code>$1</code>")
     .replace(/\[(.+?)\]\((.+?)\)/g, (_match, label: string, url: string) =>
-      isSafeActionUrl(url) ? `<a href="${url}" target="_blank" rel="noreferrer">${label}</a>` : label)
+      isSafeActionUrl(url, true) ? `<a href="${url}" target="_blank" rel="noreferrer">${label}</a>` : label)
     .replace(/\n- /g, "\n• ")
     .replace(/\n/g, "<br>");
 }
@@ -520,9 +520,9 @@ function boolProp(source: Record<string, unknown>, key: string): boolean | undef
   return typeof source[key] === "boolean" ? source[key] : undefined;
 }
 
-function isSafeActionUrl(url: string): boolean {
+function isSafeActionUrl(url: string, allowRelative = false): boolean {
   try {
-    const protocol = new URL(url).protocol.toLowerCase();
+    const protocol = new URL(url, allowRelative ? "https://adaptive-slide.invalid/" : undefined).protocol.toLowerCase();
     return protocol === "http:" || protocol === "https:" || protocol === "mailto:";
   } catch {
     return false;

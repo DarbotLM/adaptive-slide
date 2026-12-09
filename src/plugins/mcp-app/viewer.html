@@ -179,7 +179,7 @@ const TRANSFORMER = (() => {
       .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
       .replace(/\*(.+?)\*/g,"<em>$1</em>")
       .replace(/`(.+?)`/g,"<code>$1</code>")
-      .replace(/\[(.+?)\]\((.+?)\)/g,(_match,label,url)=>isSafeActionUrl(url)?`<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`:label)
+      .replace(/\[(.+?)\]\((.+?)\)/g,(_match,label,url)=>isSafeActionUrl(url,true)?`<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`:label)
       .replace(/\n- /g,"\n• ")
       .replace(/\n/g,"<br>");
   }
@@ -405,9 +405,9 @@ const TRANSFORMER = (() => {
   function boolProp(s,k){return typeof s[k]==="boolean"?s[k]:undefined}
   function records(v){return Array.isArray(v)?v.filter(isRecord):[]}
   function values(v){return Array.isArray(v)?v:[]}
-  function isSafeActionUrl(url) {
+  function isSafeActionUrl(url, allowRelative = false) {
     try {
-      const protocol = new URL(url).protocol.toLowerCase();
+      const protocol = new URL(url, allowRelative ? "https://adaptive-slide.invalid/" : undefined).protocol.toLowerCase();
       return protocol === "http:" || protocol === "https:" || protocol === "mailto:";
     } catch {
       return false;
