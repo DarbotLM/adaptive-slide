@@ -20,7 +20,8 @@ function md(text: string): string {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/`(.+?)`/g, "<code>$1</code>")
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>')
+    .replace(/\[(.+?)\]\((.+?)\)/g, (_match, label: string, url: string) =>
+      isSafeActionUrl(url, true) ? `<a href="${url}" target="_blank" rel="noreferrer">${label}</a>` : label)
     .replace(/\n- /g, "\n• ")
     .replace(/\n/g, "<br>");
 }
@@ -103,7 +104,7 @@ function renderTextTile(tile: TextTile, theme?: Theme): string {
     ? "border-left:4px solid rgba(128,128,128,0.4); padding-left:12px; font-style:italic;"
     : "";
 
-  return `<div class="tile tile-text" style="font-size:${textSize}; font-weight:${fontWeight}; color:${color}; text-align:${align}; font-family:${font}; ${maxLines} ${quoteStyle}">${md(tile.text)}</div>`;
+  return `<div class="tile tile-text" style="${esc(`font-size:${textSize}; font-weight:${fontWeight}; color:${color}; text-align:${align}; font-family:${font}; ${maxLines} ${quoteStyle}`)}">${md(tile.text)}</div>`;
 }
 
 function renderImageTile(tile: ImageTile, _theme?: Theme): string {
@@ -123,16 +124,16 @@ function renderImageTile(tile: ImageTile, _theme?: Theme): string {
   const hasFrame = Boolean(aspect || height || tile.captionPosition === "overlay");
   const frameStyle = hasFrame ? `${sizeStyle}; ${aspect} ${height} overflow:hidden; position:relative; border-radius:${radius};` : "";
   const imgSizing = hasFrame ? "width:100%; height:100%;" : `${sizeStyle}; height:auto;`;
-  const img = `<img src="${esc(tile.url)}" alt="${esc(tile.altText ?? "")}" style="${imgSizing}; object-fit:${fit}; border-radius:${radius}; display:block;" />`;
+  const img = `<img src="${esc(tile.url)}" alt="${esc(tile.altText ?? "")}" style="${esc(`${imgSizing}; object-fit:${fit}; border-radius:${radius}; display:block;`)}" />`;
   const overlayCaption = tile.caption && tile.captionPosition === "overlay"
     ? `<figcaption style="position:absolute; left:0; right:0; bottom:0; padding:8px 10px; color:white; background:linear-gradient(transparent, rgba(0,0,0,0.72)); font-size:0.85rem; text-align:left;">${esc(tile.caption)}</figcaption>`
     : "";
   const bottomCaption = tile.caption && tile.captionPosition !== "overlay"
     ? `<figcaption style="text-align:center; font-size:0.85rem; color:#666; margin-top:4px;">${esc(tile.caption)}</figcaption>`
     : "";
-  const imageHtml = hasFrame ? `<div style="${frameStyle}">${img}${overlayCaption}</div>` : img;
+  const imageHtml = hasFrame ? `<div style="${esc(frameStyle)}">${img}${overlayCaption}</div>` : img;
 
-  return `<figure class="tile tile-image" style="text-align:${align}; margin:0; ${bgStyle}">
+  return `<figure class="tile tile-image" style="${esc(`text-align:${align}; margin:0; ${bgStyle}`)}">
     ${imageHtml}
     ${bottomCaption}
   </figure>`;
@@ -146,7 +147,7 @@ function renderCodeTile(tile: CodeTile, theme?: Theme): string {
     ? `<div style="padding:6px 12px; background:${isDark ? "#2d2d2d" : "#e8e8e8"}; font-size:0.8rem; color:${isDark ? "#aaa" : "#666"}; border-radius:6px 6px 0 0;">${esc(tile.title)}${tile.language ? ` <span style="opacity:0.6">· ${esc(tile.language)}</span>` : ""}</div>`
     : "";
   const lines = tile.code.split("\n");
-  const startLine = tile.startLineNumber ?? 1;
+  const startLine = typeof tile.startLineNumber === "number" ? tile.startLineNumber : 1;
   const highlightSet = new Set(tile.highlightLines ?? []);
 
   const codeLines = lines.map((line, i) => {
@@ -158,7 +159,7 @@ function renderCodeTile(tile: CodeTile, theme?: Theme): string {
     return `<div style="${hl} padding:0 12px;">${numHtml}${esc(line) || " "}</div>`;
   }).join("");
 
-  const maxHeightStyle = tile.maxHeight ? `max-height:${tile.maxHeight}; overflow:auto;` : "";
+  const maxHeightStyle = tile.maxHeight ? `max-height:${esc(tile.maxHeight)}; overflow:auto;` : "";
 
   return `<div class="tile tile-code">
     ${headerHtml}
@@ -211,7 +212,7 @@ function renderVerticalBarChart(tile: ChartTile, colors: string[]): string {
       const val = ds.values[i] ?? 0;
       const pct = Math.max((val / maxVal) * 100, 0);
       const color = ds.color ?? colors[di % colors.length];
-      return `<div style="height:${pct}%; background:${color}; flex:1; border-radius:3px 3px 0 0; min-width:16px;" title="${esc(ds.label ?? "")}: ${val}"></div>`;
+      return `<div style="height:${pct}%; background:${esc(color)}; flex:1; border-radius:3px 3px 0 0; min-width:16px;" title="${esc(ds.label ?? "")}: ${esc(String(val))}"></div>`;
     }).join("");
     return `<div style="display:flex; flex-direction:column; align-items:stretch; gap:2px; flex:1;">
       <div style="display:flex; gap:2px; align-items:flex-end; height:120px;">${bars}</div>
@@ -233,9 +234,9 @@ function renderHorizontalBarChart(tile: ChartTile, colors: string[]): string {
       return `<div style="display:grid; grid-template-columns:minmax(72px, auto) 1fr minmax(36px, auto); gap:8px; align-items:center;">
         <span style="font-size:0.75rem; color:#666; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(label)}${series}</span>
         <span style="height:10px; background:rgba(128,128,128,0.18); border-radius:999px; overflow:hidden;">
-          <span style="display:block; width:${pct}%; height:100%; background:${color}; border-radius:999px;"></span>
+          <span style="display:block; width:${pct}%; height:100%; background:${esc(color)}; border-radius:999px;"></span>
         </span>
-        <span style="font-size:0.75rem; color:#666; text-align:right;">${val}</span>
+        <span style="font-size:0.75rem; color:#666; text-align:right;">${esc(String(val))}</span>
       </div>`;
     }).join("");
     return `<div style="display:grid; gap:4px;">${bars}</div>`;
@@ -266,7 +267,7 @@ function renderCartesianChart(tile: ChartTile, chartType: "line" | "area" | "sca
     return `<text x="${xFor(i)}" y="${height - 5}" text-anchor="middle" font-size="10" fill="#777">${esc(label)}</text>`;
   }).join("");
   const series = tile.data.datasets.map((ds, di) => {
-    const color = ds.color ?? colors[di % colors.length];
+    const color = esc(ds.color ?? colors[di % colors.length]);
     const points = labels.map((_, i) => `${xFor(i)},${yFor(ds.values[i] ?? 0)}`).join(" ");
     if (chartType === "scatter") {
       return labels.map((_, i) => `<circle cx="${xFor(i)}" cy="${yFor(ds.values[i] ?? 0)}" r="4" fill="${color}" />`).join("");
@@ -277,7 +278,7 @@ function renderCartesianChart(tile: ChartTile, chartType: "line" | "area" | "sca
     return `${area}<polyline points="${points}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />`;
   }).join("");
 
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(tile.title ?? `${chartType} chart`)}" style="width:100%; aspect-ratio:${chartAspectRatio(tile)}; max-height:220px;">
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(tile.title ?? `${chartType} chart`)}" style="width:100%; aspect-ratio:${esc(chartAspectRatio(tile))}; max-height:220px;">
     ${grid}
     <line x1="${pad}" y1="${baseline}" x2="${width - pad}" y2="${baseline}" stroke="rgba(128,128,128,0.35)" stroke-width="1" />
     ${series}
@@ -306,7 +307,7 @@ function renderPieChart(tile: ChartTile, chartType: "pie" | "donut", colors: str
   const legendHtml = tile.showLegend !== false ? renderPieLegend(tile.data.labels, colors) : "";
 
   return `<div style="display:grid; justify-items:center; gap:8px;">
-    <div style="width:150px; height:150px; border-radius:50%; background:${chartBackground};"></div>
+    <div style="width:150px; height:150px; border-radius:50%; background:${esc(chartBackground)};"></div>
     ${legendHtml}
   </div>`;
 }
@@ -336,7 +337,7 @@ function renderChartTile(tile: ChartTile, theme?: Theme): string {
 function renderLegend(datasets: { label?: string; color?: string }[], colors: string[]): string {
   const items = datasets.map((ds, i) =>
     `<span style="display:inline-flex; align-items:center; gap:4px; margin-right:12px;">
-      <span style="width:10px; height:10px; background:${ds.color ?? colors[i % colors.length]}; border-radius:2px;"></span>
+      <span style="width:10px; height:10px; background:${esc(ds.color ?? colors[i % colors.length])}; border-radius:2px;"></span>
       <span style="font-size:0.75rem;">${esc(ds.label ?? "")}</span>
     </span>`
   ).join("");
@@ -346,7 +347,7 @@ function renderLegend(datasets: { label?: string; color?: string }[], colors: st
 function renderPieLegend(labels: string[], colors: string[]): string {
   const items = labels.map((label, i) =>
     `<span style="display:inline-flex; align-items:center; gap:4px; margin-right:12px;">
-      <span style="width:10px; height:10px; background:${colors[i % colors.length]}; border-radius:2px;"></span>
+      <span style="width:10px; height:10px; background:${esc(colors[i % colors.length])}; border-radius:2px;"></span>
       <span style="font-size:0.75rem;">${esc(label)}</span>
     </span>`
   ).join("");
@@ -370,7 +371,7 @@ function renderMediaTile(tile: MediaTile): string {
   }
 
   const poster = tile.poster ? `poster="${esc(tile.poster)}"` : "";
-  return `<div class="tile tile-media" style="aspect-ratio:${tile.aspectRatio ?? "16/9"};">
+  return `<div class="tile tile-media" style="aspect-ratio:${esc(tile.aspectRatio ?? "16/9")};">
     <video ${attrs} ${poster} style="width:100%; height:100%; object-fit:contain; border-radius:4px;">
       ${tile.sources.map((s) => `<source src="${esc(s.url)}"${s.mimeType ? ` type="${esc(s.mimeType)}"` : ""} />`).join("")}
     </video>
@@ -394,13 +395,13 @@ function renderContainerTile(tile: ContainerTile, theme?: Theme): string {
   const valign = tile.verticalContentAlignment ?? "top";
   const alignMap: Record<string, string> = { top: "flex-start", center: "center", bottom: "flex-end" };
   const bgImg = tile.backgroundImage
-    ? `background-image:url('${esc(tile.backgroundImage.url)}'); background-size:${tile.backgroundImage.fillMode ?? "cover"}; background-position:center;`
+    ? `background-image:url(${JSON.stringify(tile.backgroundImage.url)}); background-size:${tile.backgroundImage.fillMode ?? "cover"}; background-position:center;`
     : "";
   const minH = tile.minHeight ? `min-height:${tile.minHeight};` : "";
 
   const childrenHtml = tile.items.map((t) => renderTile(t, theme)).join("");
 
-  return `<div class="tile tile-container" style="padding:12px; border-radius:6px; ${containerStyle} ${layoutStyle} align-items:${alignMap[valign]}; ${bgImg} ${minH}">
+  return `<div class="tile tile-container" style="${esc(`padding:12px; border-radius:6px; ${containerStyle} ${layoutStyle} align-items:${alignMap[valign]}; ${bgImg} ${minH}`)}">
     ${childrenHtml}
   </div>`;
 }
@@ -519,9 +520,9 @@ function boolProp(source: Record<string, unknown>, key: string): boolean | undef
   return typeof source[key] === "boolean" ? source[key] : undefined;
 }
 
-function isSafeActionUrl(url: string): boolean {
+function isSafeActionUrl(url: string, allowRelative = false): boolean {
   try {
-    const protocol = new URL(url).protocol.toLowerCase();
+    const protocol = new URL(url, allowRelative ? "https://adaptive-slide.invalid/" : undefined).protocol.toLowerCase();
     return protocol === "http:" || protocol === "https:" || protocol === "mailto:";
   } catch {
     return false;
@@ -744,7 +745,7 @@ export function renderTile(tile: Tile, theme?: Theme): string {
     default:                      inner = `<div class="tile tile-unknown" style="color:#999;">Unknown tile type: ${esc((tile as Tile).type)}</div>`;
   }
 
-  return `${separator}<div style="${wrapStyle}">${inner}</div>`;
+  return `${separator}<div style="${esc(wrapStyle)}">${inner}</div>`;
 }
 
 export function renderBackground(bg?: Background): string {
@@ -756,7 +757,7 @@ export function renderBackground(bg?: Background): string {
       : `background: linear-gradient(${angle ?? 180}deg, ${colors.join(", ")});`;
   }
   if (bg.image) {
-    return `background: url('${esc(bg.image.url)}') center/${bg.image.fillMode ?? "cover"} no-repeat; ${bg.image.opacity != null ? `opacity:${bg.image.opacity};` : ""}`;
+    return `background: url(${JSON.stringify(bg.image.url)}) center/${bg.image.fillMode ?? "cover"} no-repeat; ${bg.image.opacity != null ? `opacity:${bg.image.opacity};` : ""}`;
   }
   if (bg.color) return `background: ${bg.color};`;
   return "";
@@ -789,7 +790,7 @@ export function renderSlide(slide: Slide, theme?: Theme, defaults?: Deck["defaul
 
   const tilesHtml = slide.body.map((t) => renderTile(t, theme)).join("\n");
 
-  return `<div class="slide" style="${bgStyle} padding:${padding}; ${layoutStyle} ${alignStyle} min-height:100%; box-sizing:border-box;">
+  return `<div class="slide" style="${esc(`${bgStyle} padding:${padding}; ${layoutStyle} ${alignStyle} min-height:100%; box-sizing:border-box;`)}">
     ${tilesHtml}
   </div>`;
 }
