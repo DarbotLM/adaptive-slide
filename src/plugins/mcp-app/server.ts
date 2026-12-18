@@ -109,7 +109,7 @@ export function createServer() {
 }
 
 // HTTP server entrypoint
-export async function startServer(port = 3001) {
+export async function startServer(port = 3001, host?: string) {
   const server = createServer();
   const app = express();
 
@@ -127,10 +127,11 @@ export async function startServer(port = 3001) {
   });
 
   return new Promise<void>((resolve, reject) => {
-    const httpServer = app.listen(port, () => {
-      console.log(`Adaptive Slide MCP server running at http://localhost:${port}/mcp`);
+    const onListening = () => {
+      console.log(`Adaptive Slide MCP server running at http://${host ?? "localhost"}:${port}/mcp`);
       resolve();
-    });
+    };
+    const httpServer = host ? app.listen(port, host, onListening) : app.listen(port, onListening);
     httpServer.on("error", reject);
   });
 }
@@ -146,7 +147,7 @@ if (isMainModule) {
     let port = parseInt(process.env.PORT ?? "3001", 10);
     while (true) {
       try {
-        await startServer(port);
+        await startServer(port, process.env.ADAPTIVE_SLIDE_HOST);
         break;
       } catch (err: unknown) {
         const nodeErr = err as NodeJS.ErrnoException;
